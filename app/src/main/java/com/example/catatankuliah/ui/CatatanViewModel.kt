@@ -1,8 +1,12 @@
 package com.example.catatankuliah.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.catatankuliah.data.Catatan
 import com.example.catatankuliah.data.CatatanRepository
+import com.example.catatankuliah.data.CatatanDatabase
+import com.example.catatankuliah.data.PengaturanDataStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,9 +18,11 @@ import kotlinx.coroutines.launch
  * Bertahan saat terjadi perubahan konfigurasi (seperti rotasi layar) dan otomatis dibersihkan saat layar ditutup.
  * Menggunakan [CatatanRepository] sebagai sumber data.
  */
-class CatatanViewModel : ViewModel() {
-    // Instance repository untuk mengakses data catatan
-    private val repository = CatatanRepository()
+class CatatanViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = CatatanRepository(
+        CatatanDatabase.getDatabase(application).catatanDao()
+    )
+    private val pengaturan = PengaturanDataStore(application)
 
     // MutableStateFlow internal untuk memutakhirkan state UI secara reaktif
     private val _uiState = MutableStateFlow(CatatanUiState())
@@ -25,14 +31,21 @@ class CatatanViewModel : ViewModel() {
     val uiState: StateFlow<CatatanUiState> = _uiState.asStateFlow()
 
     init {
-        // Blok init berjalan saat ViewModel pertama kali dibuat.
-        // Memuat data awal dan mendengarkan perubahan pada Flow repository.
         viewModelScope.launch {
-            repository.muatAwal()
             repository.catatan.collect { daftar ->
                 _uiState.update {
                     it.copy(daftar = daftar, sedangMemuat = false)
                 }
+            }
+        }
+        viewModelScope.launch {
+            pengaturan.namaPengguna.collect { nama ->
+                _uiState.update { it.copy(namaPengguna = nama, namaInput = nama) }
+            }
+        }
+        viewModelScope.launch {
+            pengaturan.tampilkanIsi.collect { tampilkan ->
+                _uiState.update { it.copy(tampilkanIsi = tampilkan) }
             }
         }
     }
@@ -55,15 +68,17 @@ class CatatanViewModel : ViewModel() {
                 _uiState.update { it.copy(statusInput = event.nilai, pesan = null) }
             CatatanEvent.Simpan -> simpan()
             is CatatanEvent.Hapus -> hapus(event.id)
+            is CatatanEvent.MulaiUbah -> mulaiUbah(event.catatan)
+            CatatanEvent.BatalUbah -> bersihkanForm()
+            is CatatanEvent.NamaBerubah ->
+                _uiState.update { it.copy(namaInput = event.nilai) }
+            CatatanEvent.SimpanNama -> simpanNama()
+            is CatatanEvent.TampilkanIsiBerubah -> simpanTampilkanIsi(event.nilai)
         }
     }
 
-    /**
-     * Memvalidasi input dan menyimpan catatan baru ke dalam repository.
-     */
     private fun simpan() {
         val sekarang = _uiState.value
-        // Validasi: Nama kasus tidak boleh kosong
         if (sekarang.judulInput.isBlank()) {
             _uiState.update { it.copy(pesan = "Nama kasus tidak boleh kosong") }
             return
@@ -75,8 +90,20 @@ class CatatanViewModel : ViewModel() {
         val status = sekarang.statusInput.trim()
 
         viewModelScope.launch {
-            repository.tambah(judul, jenis, lokasi, isi, status)
-            // Reset input field setelah berhasil menyimpan dan tampilkan pesan sukses
+            val sedangDiedit = sekarang.catatanSedangDiedit
+            if (sedangDiedit == null) {
+                repository.tambah(judul, jenis, lokasi, isi, status)
+            } else {
+                repository.perbarui(
+                    sedangDiedit.copy(
+                        judul = judul,
+                        jenis = jenis,
+                        lokasi = lokasi,
+                        isi = isi,
+                        status = status
+                    )
+                )
+            }
             _uiState.update {
                 it.copy(
                     judulInput = "",
@@ -84,18 +111,57 @@ class CatatanViewModel : ViewModel() {
                     lokasiInput = "",
                     isiInput = "",
                     statusInput = "",
-                    pesan = "Catatan tersimpan"
+                    catatanSedangDiedit = null,
+                    pesan = if (sedangDiedit == null) "Catatan tersimpan" else "Catatan diperbarui"
                 )
             }
         }
     }
 
-    /**
-     * Menghapus catatan dari repository berdasarkan ID.
-     */
     private fun hapus(id: Int) {
         viewModelScope.launch {
             repository.hapus(id)
+        }
+    }
+
+    private fun mulaiUbah(catatan: Catatan) {
+        _uiState.update {
+            it.copy(
+                judulInput = catatan.judul,
+                jenisInput = catatan.jenis,
+                lokasiInput = catatan.lokasi,
+                isiInput = catatan.isi,
+                statusInput = catatan.status,
+                catatanSedangDiedit = catatan,
+                pesan = null
+            )
+        }
+    }
+
+    private fun bersihkanForm() {
+        _uiState.update {
+            it.copy(
+                judulInput = "",
+                jenisInput = "",
+                lokasiInput = "",
+                isiInput = "",
+                statusInput = "",
+                catatanSedangDiedit = null,
+                pesan = null
+            )
+        }
+    }
+
+    private fun simpanNama() {
+        val nama = _uiState.value.namaInput
+        viewModelScope.launch {
+            pengaturan.simpanNama(nama)
+        }
+    }
+
+    private fun simpanTampilkanIsi(tampilkan: Boolean) {
+        viewModelScope.launch {
+            pengaturan.simpanTampilkanIsi(tampilkan)
         }
     }
 }

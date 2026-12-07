@@ -1,5 +1,7 @@
 package com.example.catatankuliah.ui
 
+import com.example.catatankuliah.data.Catatan
+
 /**
  * Sealed interface yang merepresentasikan seluruh interaksi atau tindakan (Event) pengguna pada antarmuka.
  * Mengikuti arsitektur MVI (Model-View-Intent / Unidirectional Data Flow), di mana UI
@@ -27,8 +29,15 @@ sealed interface CatatanEvent {
      */
     data object Simpan : CatatanEvent
 
-    /**
-     * Event ketika tombol Hapus ditekan pada salah satu item catatan.
-     */
     data class Hapus(val id: Int) : CatatanEvent
+
+    data class MulaiUbah(val catatan: Catatan) : CatatanEvent
+
+    data object BatalUbah : CatatanEvent
+
+    data class NamaBerubah(val nilai: String) : CatatanEvent
+
+    data object SimpanNama : CatatanEvent
+
+    data class TampilkanIsiBerubah(val nilai: Boolean) : CatatanEvent
 }

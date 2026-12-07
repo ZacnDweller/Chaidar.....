@@ -13,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +65,36 @@ fun CatatanContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        if (state.namaPengguna.isNotBlank()) {
+            Text("Halo, ${state.namaPengguna}", style = MaterialTheme.typography.titleMedium)
+        }
+
+        OutlinedTextField(
+            value = state.namaInput,
+            onValueChange = { onEvent(CatatanEvent.NamaBerubah(it)) },
+            label = { Text("Nama pengguna") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Button(
+            onClick = { onEvent(CatatanEvent.SimpanNama) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Simpan nama")
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Tampilkan isi catatan")
+            Switch(
+                checked = state.tampilkanIsi,
+                onCheckedChange = { onEvent(CatatanEvent.TampilkanIsiBerubah(it)) }
+            )
+        }
+
         // Input text untuk Judul Catatan
         OutlinedTextField(
             value = state.judulInput,
@@ -111,7 +142,15 @@ fun CatatanContent(
             onClick = { onEvent(CatatanEvent.Simpan) },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Simpan")
+            Text(if (state.catatanSedangDiedit == null) "Simpan" else "Perbarui")
+        }
+        if (state.catatanSedangDiedit != null) {
+            TextButton(
+                onClick = { onEvent(CatatanEvent.BatalUbah) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Batal ubah")
+            }
         }
 
         // Menampilkan pesan status atau error jika ada
@@ -165,15 +204,20 @@ private fun DaftarCatatan(
                         if (catatan.lokasi.isNotBlank()) {
                             Text("Lokasi: ${catatan.lokasi}")
                         }
-                        if (catatan.isi.isNotBlank()) {
+                        if (state.tampilkanIsi && catatan.isi.isNotBlank()) {
                             Text(catatan.isi)
                         }
                         if (catatan.status.isNotBlank()) {
                             Text("Status: ${catatan.status}")
                         }
                     }
-                    TextButton(onClick = { onEvent(CatatanEvent.Hapus(catatan.id)) }) {
-                        Text("Hapus")
+                    Column {
+                        TextButton(onClick = { onEvent(CatatanEvent.MulaiUbah(catatan)) }) {
+                            Text("Ubah")
+                        }
+                        TextButton(onClick = { onEvent(CatatanEvent.Hapus(catatan.id)) }) {
+                            Text("Hapus")
+                        }
                     }
                 }
             }

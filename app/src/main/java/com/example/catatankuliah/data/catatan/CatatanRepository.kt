@@ -1,44 +1,10 @@
 package com.example.catatankuliah.data
 
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
 
-/**
- * CatatanRepository bertindak sebagai sumber data tunggal (Single Source of Truth) untuk fitur catatan.
- * Mengelola penyimpanan dalam memori (in-memory data source) serta menyediakan StateFlow untuk reaktivitas data.
- */
-class CatatanRepository {
-    // Penyimpanan internal daftar catatan dalam bentuk MutableList
-    private val data = mutableListOf<Catatan>()
+class CatatanRepository(private val catatanDao: CatatanDao) {
+    val catatan: Flow<List<Catatan>> = catatanDao.amatiSemua()
 
-    // Penghitung ID otomatis untuk setiap catatan baru
-    private var idBerikutnya = 1
-
-    // StateFlow internal untuk menampung perubahan data daftar catatan
-    private val _catatan = MutableStateFlow<List<Catatan>>(emptyList())
-
-    // StateFlow publik yang dapat diobservasi oleh ViewModel
-    val catatan: StateFlow<List<Catatan>> = _catatan.asStateFlow()
-
-    /**
-     * Mensimulasikan pemuatan data awal dari database atau server dengan penundaan (delay).
-     */
-    suspend fun muatAwal() {
-        delay(600) // Simulasi jeda jaringan/disk I/O
-        _catatan.value = data.toList()
-    }
-
-    /**
-     * Menambahkan catatan baru ke dalam repositori.
-     *
-     * @param judul Judul catatan yang akan ditambahkan.
-     * @param jenis Jenis tindak pidana.
-     * @param lokasi Lokasi kejadian.
-     * @param isi Kronologi atau keterangan kasus.
-     * @param status Status penanganan kasus.
-     */
     suspend fun tambah(
         judul: String,
         jenis: String,
@@ -46,10 +12,8 @@ class CatatanRepository {
         isi: String,
         status: String
     ) {
-        delay(300) // Simulasi jeda proses penyimpanan
-        data.add(
+        catatanDao.sisipkan(
             Catatan(
-                id = idBerikutnya++,
                 judul = judul,
                 jenis = jenis,
                 lokasi = lokasi,
@@ -57,18 +21,13 @@ class CatatanRepository {
                 status = status
             )
         )
-        _catatan.value = data.toList()
     }
 
-    /**
-     * Menghapus catatan berdasarkan ID tertentu.
-     *
-     * @param id ID catatan yang ingin dihapus.
-     */
+    suspend fun perbarui(catatan: Catatan) {
+        catatanDao.perbarui(catatan)
+    }
+
     suspend fun hapus(id: Int) {
-        delay(200) // Simulasi jeda proses penghapusan
-        data.removeAll { it.id == id }
-        _catatan.value = data.toList()
+        catatanDao.hapusById(id)
     }
 }
-

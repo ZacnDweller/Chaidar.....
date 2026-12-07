@@ -22,6 +22,10 @@ data class CatatanUiState(
     val lokasiInput: String = "",
     val isiInput: String = "",
     val statusInput: String = "",
+    val catatanSedangDiedit: Catatan? = null,
+    val namaInput: String = "",
+    val namaPengguna: String = "",
+    val tampilkanIsi: Boolean = true,
     val sedangMemuat: Boolean = true,
     val pesan: String? = null
 )
